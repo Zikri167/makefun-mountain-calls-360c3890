@@ -9,35 +9,43 @@
   html, body { margin: 0; background: #0b0f14; color: #e8f0e8; font-family: "DejaVu Sans Mono", "Courier New", monospace; }
   body { display: flex; gap: 10px; padding: 10px; height: 720px; overflow: hidden; }
   #mapwrap { flex: 0 0 auto; }
-  #map { font-size: 14.5px; line-height: 1.08; letter-spacing: 1px; white-space: pre; background: #101820; border: 2px solid #3a5a3a; padding: 8px; margin: 0; cursor: pointer; }
+  #map { font-size: 14.5px; line-height: 1.08; letter-spacing: 1px; white-space: pre; background: #16202c; border: 2px solid #4a7a4a; padding: 8px; margin: 0; cursor: pointer; }
   #map .t { display: inline-block; width: 11px; text-align: center; }
-  #map .alt { background: rgba(255,255,255,0.045); }
-  #map .wall { color: #7a8a7a; } #map .floor { color: #4a5a4a; }
-  #map .high { color: #ffd75e; font-weight: bold; } #map .gravel { color: #d8b078; }
+  #map .alt { background: rgba(255,255,255,0.085); }
+  #map .wall { color: #66786a; } #map .floor { color: #9db89d; }
+  #map .high { color: #ffd75e; font-weight: bold; } #map .gravel { color: #e8c088; }
   #map .ice { color: #7ee6ff; font-weight: bold; } #map .crevasse { color: #ff7ee2; font-weight: bold; }
-  #map .gate { color: #9dff57; font-weight: bold; } #map .landslide { color: #ff9a3d; font-weight: bold; }
+  #map .gate { color: #0b0f14; background: #9dff57; font-weight: bold; } #map .landslide { color: #ff9a3d; font-weight: bold; }
   #map .exit { color: #ffffff; background: #1d6b1d; font-weight: bold; }
   #map .relic { color: #ffe600; font-weight: bold; } #map .curse { color: #c77dff; font-weight: bold; }
-  #map .player { color: #000; background: #ffe600; font-weight: bold; }
+  #map .player { color: #000; background: #ffe600; font-weight: bold; font-size: 16px; outline: 2px solid #ffffff; box-shadow: 0 0 0 3px #ffe600, 0 0 14px 5px rgba(255,230,0,0.85); position: relative; z-index: 2; }
+  #map .halo { background: rgba(255,230,0,0.28); }
+  #map .route { color: #06222b; background: #4dd0e1; font-weight: bold; }
+  #map .routegate { color: #000; background: #ffe600; font-weight: bold; outline: 2px solid #4dd0e1; }
+  #map .regionnum { color: #0b0f14; background: #e8f0e8; font-weight: bold; }
   #map .enemy { color: #ff5252; font-weight: bold; } #map .beast { color: #fff; background: #b71c1c; font-weight: bold; }
-  #map .gear { color: #69f0ae; font-weight: bold; } #map .dim { opacity: 0.18; }
-  #panel { flex: 1 1 auto; min-width: 430px; font-size: 14px; line-height: 1.28; overflow: hidden; }
-  .title { font-size: 23px; font-weight: bold; color: #ffe600; letter-spacing: 1px; }
-  .subtitle { font-size: 14.5px; color: #9dff57; margin-bottom: 4px; }
-  .stat { margin: 2px 0; } .warn { color: #ff5252; font-weight: bold; }
+  #map .gear { color: #69f0ae; font-weight: bold; } #map .dim { opacity: 0.28; }
+  #panel { flex: 1 1 auto; min-width: 430px; font-size: 14px; line-height: 1.22; overflow: hidden; }
+  .title { font-size: 21px; font-weight: bold; color: #ffe600; letter-spacing: 1px; }
+  .subtitle { font-size: 14px; color: #9dff57; margin-bottom: 2px; }
+  .stat { margin: 1px 0; } .warn { color: #ff5252; font-weight: bold; }
   .bar.hp { color: #ff6b6b; } .bar.en { color: #4dd0e1; } .bar.ehp { color: #ff5252; }
-  .quest { border: 2px solid #ffe600; background: #1a1f0a; padding: 6px 9px; margin: 6px 0; }
-  .qname { font-size: 17px; font-weight: bold; color: #ffe600; }
-  .clue { font-size: 15px; color: #fff9c4; margin: 2px 0; }
-  .step { font-size: 14px; color: #9dff57; font-weight: bold; }
-  .found { background: #1d6b1d; color: #fff; font-weight: bold; padding: 4px 8px; margin: 5px 0; font-size: 15px; }
+  .windstat { font-size: 13px; color: #aee9ff; background: #0d2430; border-left: 4px solid #4dd0e1; padding: 3px 7px; margin: 3px 0; }
+  .quest { border: 2px solid #ffe600; background: #1a1f0a; padding: 5px 8px; margin: 4px 0; }
+  .qname { font-size: 16.5px; font-weight: bold; color: #ffe600; }
+  .clue { font-size: 14.5px; color: #fff9c4; margin: 1px 0; }
+  .step { font-size: 13.5px; color: #9dff57; font-weight: bold; }
+  .route { font-size: 13px; color: #aee9ff; margin-top: 1px; }
+  .found { background: #1d6b1d; color: #fff; font-weight: bold; padding: 3px 8px; margin: 4px 0; font-size: 14px; }
   .banner { background: #b71c1c; color: #fff; font-weight: bold; padding: 6px 9px; margin: 5px 0; font-size: 14.5px; border: 2px solid #ff9a3d; }
-  .encounter { border: 3px solid #ff5252; background: #220d0d; padding: 6px 9px; margin: 6px 0; }
-  .enc-title { font-size: 19px; font-weight: bold; color: #ff8a80; }
-  .intent { font-size: 16.5px; background: #4a1414; color: #fff; padding: 4px 8px; margin: 4px 0; }
-  .enc-row { margin: 2px 0; font-size: 13.5px; }
-  .tradeoff { font-size: 13px; color: #ffd75e; background: #33290a; border-left: 4px solid #ffe600; padding: 4px 7px; margin: 4px 0; }
-  .choice { display: block; width: 100%; text-align: left; font: inherit; font-size: 14px; line-height: 1.22; background: #2a2a12; color: #fff9c4; border: 2px solid #ffe600; padding: 4px 8px; margin: 3px 0; cursor: pointer; }
+  .encounter { border: 3px solid #ff5252; background: #220d0d; padding: 4px 8px; margin: 4px 0; }
+  .enc-title { font-size: 17.5px; font-weight: bold; color: #ff8a80; }
+  .intent { font-size: 15px; background: #4a1414; color: #fff; padding: 3px 8px; margin: 3px 0; }
+  .intent .then { font-size: 12px; color: #ffc9c9; margin-top: 1px; }
+  .windbox { font-size: 12.5px; color: #dff6ff; background: #0d2430; border: 2px solid #4dd0e1; padding: 3px 7px; margin: 3px 0; line-height: 1.22; }
+  .enc-row { margin: 1px 0; font-size: 12.5px; }
+  .tradeoff { font-size: 12.5px; color: #ffd75e; background: #33290a; border-left: 4px solid #ffe600; padding: 3px 7px; margin: 3px 0; }
+  .choice { display: block; width: 100%; text-align: left; font: inherit; font-size: 13.5px; line-height: 1.2; background: #2a2a12; color: #fff9c4; border: 2px solid #ffe600; padding: 3px 7px; margin: 2px 0; cursor: pointer; }
   .choice:hover { background: #44441c; }
   .regions, .legend { font-size: 12px; color: #a8c8a8; margin: 4px 0; }
   .log { font-size: 13px; color: #cfe8cf; border-top: 1px solid #3a5a3a; padding-top: 4px; margin-top: 4px; }

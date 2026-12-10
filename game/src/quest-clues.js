@@ -2,7 +2,7 @@
 // The clue always names the real destination region and the real gear needed.
 
 import { makeRng } from "./seeded-rng.js";
-import { GEAR, REGION_NAMES, TILE, regionCenter } from "./pass-builder.js";
+import { GEAR, REGION_NAMES, TILE, findPathTiles, regionCenter, regionIndexAt } from "./pass-builder.js";
 
 export const QUEST_TYPES = ["relic", "curse", "beast"];
 
@@ -60,6 +60,71 @@ function ensureHazard(pass, region, gearId, rng) {
   } else {
     pass.darkRegion = region;
   }
+}
+
+// The clue route: a real walk from the player to the quest objective (or
+// home to the Exit once the objective is done), cut down to the stretch
+// inside the player's current region plus the gate that leaves it. The
+// renderer paints arrows on those tiles; the quest panel names the gate.
+const ARROW_FOR = { "1,0": "→", "-1,0": "←", "0,1": "↓", "0,-1": "↑" };
+
+function edgeWord(fromRegion, toRegion) {
+  const dx = (toRegion % 3) - (fromRegion % 3);
+  const dy = Math.floor(toRegion / 3) - Math.floor(fromRegion / 3);
+  if (dx > 0) return "east";
+  if (dx < 0) return "west";
+  if (dy > 0) return "south";
+  return "north";
+}
+
+export function routeInfo(state) {
+  const quest = state.quest;
+  const home = quest.objectiveDone;
+  const goal = home ? { x: state.pass.start.x - 1, y: state.pass.start.y } : quest.target;
+  const goalRegion = home ? 0 : quest.region;
+  const here = state.playerRegion;
+  let tiles = findPathTiles(state.pass, state.player, goal, state.gear);
+  let needsGear = false;
+  if (!tiles) {
+    // No walk with the gear in hand (a crevasse bars the way): still show
+    // the true line of gates, and let the panel say gear is missing.
+    tiles = findPathTiles(state.pass, state.player, goal, ["crampons", "lantern", "rope"]);
+    needsGear = !!tiles;
+  }
+  if (!tiles) return null;
+  const arrows = new Map();
+  let gate = null;
+  let nextRegion = null;
+  for (let i = 0; i < tiles.length - 1; i++) {
+    const t = tiles[i];
+    const n = tiles[i + 1];
+    if (regionIndexAt(t.x, t.y) !== here) break;
+    if (regionIndexAt(n.x, n.y) !== here) {
+      // The step out of this region: the gate is whichever of the two
+      // tiles carries the + (border tiles belong to one side or the other),
+      // and the far tile's region is where the route goes next.
+      const gateTile = state.pass.grid[t.y][t.x] === TILE.GATE ? t : n;
+      gate = { x: gateTile.x, y: gateTile.y };
+      nextRegion = regionIndexAt(n.x, n.y);
+      arrows.set(t.x + "," + t.y, ARROW_FOR[(n.x - t.x) + "," + (n.y - t.y)]);
+      break;
+    }
+    arrows.set(t.x + "," + t.y, ARROW_FOR[(n.x - t.x) + "," + (n.y - t.y)]);
+  }
+  let line;
+  if (here === goalRegion) {
+    line = home
+      ? "ROUTE: follow the arrows to the Exit (>) — home is in this region."
+      : "ROUTE: you stand in Region " + (here + 1) + " — follow the arrows to the objective.";
+  } else if (gate) {
+    line = "ROUTE: follow the arrows to the " + edgeWord(here, nextRegion) + " gate (+) of Region " + (here + 1) +
+      " → Region " + (nextRegion + 1) + " — " + REGION_NAMES[nextRegion] +
+      (home ? " (way home)" : " (toward Region " + (goalRegion + 1) + ")") + ".";
+  } else {
+    line = "ROUTE: follow the arrows across Region " + (here + 1) + ".";
+  }
+  if (needsGear) line += " (a hazard on this line needs gear you lack)";
+  return { arrows, gate, nextRegion, goalRegion, home, needsGear, line, tiles };
 }
 
 export function questStepText(quest, state) {

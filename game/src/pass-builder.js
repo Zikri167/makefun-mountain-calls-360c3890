@@ -123,6 +123,9 @@ export function buildPass(seed) {
   for (let r = 0; r < 9; r++) {
     const c = regionCenter(r);
     for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) grid[c.y + dy][c.x + dx] = TILE.FLOOR;
+    // The top-left corner of each region stays open trail: the renderer
+    // prints the region's number there, and a number never hides a rock.
+    grid[Math.floor(r / 3) * REGION_H + 1][(r % 3) * REGION_W + 1] = TILE.FLOOR;
   }
   const start = { x: 3, y: 3 };
   for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) grid[start.y + dy][start.x + dx] = TILE.FLOOR;
@@ -196,4 +199,34 @@ export function findPath(pass, from, to, carriedGear) {
     }
   }
   return -1;
+}
+
+// The same walk as findPath, but it hands back the tiles themselves so the
+// renderer can paint the clue route. Living enemies block the way, except
+// on the goal tile itself (the Beast stands on its own objective).
+export function findPathTiles(pass, from, to, carriedGear) {
+  const cameFrom = new Map([[key(from.x, from.y), null]]);
+  const queue = [{ x: from.x, y: from.y }];
+  const blockedByFoe = (x, y) =>
+    !(x === to.x && y === to.y) && pass.enemies.some((e) => e.alive && e.x === x && e.y === y);
+  while (queue.length) {
+    const cur = queue.shift();
+    if (cur.x === to.x && cur.y === to.y) {
+      const tiles = [];
+      let node = cur;
+      while (node) {
+        tiles.push({ x: node.x, y: node.y });
+        node = cameFrom.get(key(node.x, node.y));
+      }
+      return tiles.reverse();
+    }
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const nx = cur.x + dx, ny = cur.y + dy;
+      if (!cameFrom.has(key(nx, ny)) && isWalkable(pass, nx, ny, carriedGear) && !blockedByFoe(nx, ny)) {
+        cameFrom.set(key(nx, ny), cur);
+        queue.push({ x: nx, y: ny });
+      }
+    }
+  }
+  return null;
 }

@@ -20,18 +20,38 @@ function placeBeside(state, target) {
 
 export function applyShotMode(state, shot) {
   if (shot === "cover") {
-    // Mid-encounter: geared player on high ground, enemy about to charge.
+    // Mid-encounter with the wind against the player: at turn 41 the
+    // mountain wind blows SOUTH and the enemy is about to CALL WIND, so
+    // a direct strike fights the wind (−2) and the gust would shove the
+    // player south onto a crevasse the missing Rope cannot save them
+    // from — while a gravel step east braces against both. Every number
+    // on the panel is the game's own arithmetic for this exact spot.
     collectGear(state, "lantern");
     collectGear(state, "crampons");
     const enemy = state.pass.enemies.find((e) => e.alive && !e.isBeast);
     state.pass.grid[enemy.y][enemy.x] = TILE.GRAVEL;
-    placeBeside(state, enemy);
+    const south = { x: enemy.x, y: enemy.y + 1 };
+    const southTile = state.pass.grid[south.y] && state.pass.grid[south.y][south.x];
+    if (southTile && southTile !== TILE.WALL && southTile !== TILE.LANDSLIDE) {
+      state.player.x = south.x; state.player.y = south.y;
+    } else {
+      placeBeside(state, enemy);
+    }
     state.pass.grid[state.player.y][state.player.x] = TILE.HIGH;
+    // The gust's landing tile, one step downwind (south) of the player.
+    const landingY = state.player.y + 1;
+    if (state.pass.grid[landingY] && state.pass.grid[landingY][state.player.x] !== TILE.WALL) {
+      state.pass.grid[landingY][state.player.x] = TILE.CREVASSE;
+    }
+    // A gravel step beside the player for the brace to take.
+    const braceX = state.pass.grid[state.player.y][state.player.x + 1] === TILE.WALL
+      ? state.player.x - 1 : state.player.x + 1;
+    state.pass.grid[state.player.y][braceX] = TILE.GRAVEL;
     state.player.hp = 22; state.player.energy = 7; state.turn = 41;
     state.farthestRegion = Math.max(state.farthestRegion, state.playerRegion);
     enemy.hp = Math.max(3, enemy.maxHp - 5);
     startEncounter(state, enemy);
-    state.log.unshift("The " + enemy.name + " paws the gravel, ready to CHARGE. High ground is yours — choose!");
+    state.log.unshift("The wind blows SOUTH — and a crevasse waits at your back. Choose!");
   } else if (shot === "quest") {
     // The moment the clue's gear is found, with quest + map on show.
     const gearId = state.quest.neededGear;
