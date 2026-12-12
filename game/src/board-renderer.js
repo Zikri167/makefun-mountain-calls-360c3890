@@ -1,20 +1,65 @@
 // board-renderer.js — draws the ASCII pass and every panel as large,
 // high-contrast text, sized so a 1280x720 screenshot stays readable.
+// Region names are printed on the map, each region has its own ground
+// cover, changed tiles on the way home are outlined in orange, and the
+// encounter buttons carry the exact forecast for every choice.
 
-import { GEAR, PASS_H, PASS_W, REGION_H, REGION_NAMES, REGION_W, TILE, regionIndexAt } from "./pass-builder.js";
-import { bracePlan, gearTrickLabel, intentFor, strikeDamage, terrainNote, windConsequence, windLine } from "./encounter-combat.js";
+import { GEAR, PASS_H, PASS_W, REGION_H, REGION_LABELS, REGION_NAMES, REGION_W, TILE, regionIndexAt } from "./pass-builder.js";
+import { forecastLine, intentFor, readiedGearId, simulateChoice, terrainNote, windConsequence, windLine } from "./encounter-combat.js";
+import { PACK_LIMIT, swapConsequence, synergyLine } from "./gear-pack.js";
 import { outcomeSummary, questStepText } from "./game-state.js";
 import { routeInfo } from "./quest-clues.js";
 
+export const CREDIT = "All ASCII art is original, drawn for this game — no external assets.";
+
+// The mountain itself, drawn for the strip under the map and the
+// outcome card: peaks, a landslide X, and the gear trail home.
+export const MOUNTAIN_ART = [
+  "             /\\                         *",
+  "        /\\  /  \\          /\\       /\\",
+  "       /  \\/ /\\ \\    /\\  /  \\     /  \\  /\\",
+  "   /\\ /   / /  \\ \\  /  \\/ /\\ \\   / /\\ \\/  \\",
+  "  /  X   / /____\\ \\/   / /  \\ \\_/ /  \\    \\",
+  " /____\\/___________\\/___/______\\/___________\\",
+  "    @ --k--l--o--a--c--h--> >   home is a changed road",
+].join("\n");
+
 const TILE_CLASS = {
   "#": "wall", ".": "floor", "^": "high", ":": "gravel", "*": "ice",
-  "%": "crevasse", "+": "gate", "X": "landslide", ">": "exit", "R": "relic", "C": "curse",
+  "%": "crevasse", "+": "gate", "X": "landslide", ">": "exit", "R": "relic",
+  "C": "curse", "S": "shortcut",
 };
 
 // Tiles the clue route may paint over: plain walking ground. Gates,
 // hazards, the exit and the objective keep their own glyphs so the map
 // never hides a danger under an arrow.
 const ROUTE_PAINTABLE = new Set([TILE.FLOOR, TILE.HIGH, TILE.GRAVEL]);
+
+// Walkable ground cover per region: pines in the switchbacks, ladder
+// rungs in the crevasses, wind streaks on the saddle, sun glints on
+// Sunspire. Pure decoration — every glyph here is safe to stand on.
+const GROUND_COVER = [
+  [[",", 20], ['"', 7]],            // Trailhead grass
+  [["Y", 17], [",", 8]],            // Pine Switchbacks
+  [["~", 15], ["'", 11]],           // Icefall melt lines
+  [[";", 17], [",", 7]],            // Gravel Shoulder
+  [["-", 15], ["~", 9]],            // Wind Saddle streaks
+  [["`", 9]],                       // Blackout Basin, sparse
+  [["/", 11], ["\\", 11]],          // Scree Cathedral shards
+  [["=", 15], ["-", 7]],            // Crevasse Ladders rungs
+  [["'", 16], [".", 8]],            // Sunspire glints
+];
+
+function groundGlyph(region, x, y) {
+  const h = ((x * 73856093) ^ (y * 19349663) ^ (region * 83492791)) >>> 0;
+  const roll = h % 100;
+  let acc = 0;
+  for (const [ch, pct] of GROUND_COVER[region]) {
+    acc += pct;
+    if (roll < acc) return ch;
+  }
+  return "·";
+}
 
 function glyphAt(state, x, y, route) {
   if (state.player.x === x && state.player.y === y) return { ch: "@", cls: "player" };
@@ -32,31 +77,36 @@ function glyphAt(state, x, y, route) {
     const arrow = route.arrows.get(x + "," + y);
     if (arrow) return { ch: arrow, cls: "route" };
   }
-  // Each region carries its number in its top-left corner, printed on
-  // the map itself so the clue's "Region 9" can be found at a glance.
+  // The region's name, printed on its top interior row.
   const rx = Math.floor(x / REGION_W), ry = Math.floor(y / REGION_H);
-  if (x === rx * REGION_W + 1 && y === ry * REGION_H + 1) {
-    return { ch: String(ry * 3 + rx + 1), cls: "regionnum" };
+  const region = ry * 3 + rx;
+  const label = REGION_LABELS[region];
+  const lx = x - (rx * REGION_W + 1);
+  if (y === ry * REGION_H + 1 && lx >= 0 && lx < label.length && t === TILE.FLOOR) {
+    return { ch: label[lx], cls: "regionlabel" };
   }
-  // Open trail is a faint middle dot, not a full stop: the floor reads
-  // as ground, and the tactical symbols stand out against it.
-  if (t === TILE.FLOOR) return { ch: "·", cls: "floor" };
+  if (t === TILE.FLOOR) return { ch: groundGlyph(region, x, y), cls: "floor d" + region };
   return { ch: t, cls: TILE_CLASS[t] || "floor" };
 }
 
 export function renderMap(state) {
   const dark = state.pass.darkRegion === state.playerRegion && !state.gear.includes("lantern");
   const route = state.finished ? null : routeInfo(state);
+  const changed = new Set((state.pass.changedTiles || []).map((c) => c.x + "," + c.y));
   let html = "";
   for (let y = 0; y < PASS_H; y++) {
     for (let x = 0; x < PASS_W; x++) {
       const g = glyphAt(state, x, y, route);
       const region = regionIndexAt(x, y);
       const dim = dark && Math.abs(x - state.player.x) + Math.abs(y - state.player.y) > 4 && g.ch !== "@";
-      // A warm halo on the tiles around the player makes @ impossible
-      // to lose in the noise of the pass.
       const halo = Math.abs(x - state.player.x) + Math.abs(y - state.player.y) === 1;
-      html += '<span class="t ' + g.cls + (region % 2 ? " alt" : "") + (dim ? " dim" : "") + (halo ? " halo" : "") + '" data-x="' + x + '" data-y="' + y + '">' + g.ch + "</span>";
+      const isChanged = changed.has(x + "," + y) && g.ch !== "@";
+      const isObjective = !state.quest.objectiveDone && state.quest.target.x === x && state.quest.target.y === y;
+      const isExitHome = state.quest.objectiveDone && state.pass.grid[y][x] === TILE.EXIT;
+      html += '<span class="t ' + g.cls + (region % 2 ? " alt" : "") + (dim ? " dim" : "") +
+        (halo ? " halo" : "") + (isChanged ? " changed" : "") +
+        (isObjective || isExitHome ? " objective" : "") +
+        '" data-x="' + x + '" data-y="' + y + '">' + g.ch + "</span>";
     }
     html += "\n";
   }
@@ -68,42 +118,93 @@ function bar(value, max, cls) {
   return '<span class="bar ' + cls + '">' + "█".repeat(filled) + "░".repeat(12 - filled) + "</span> " + Math.max(0, value) + "/" + max;
 }
 
+// The pack at a glance: slots, readied trick, active synergies, and
+// whether the clue gear is in hand. Gear is a decision, so it is
+// always on screen, not buried in a menu.
+function renderPack(state) {
+  const readied = readiedGearId(state);
+  const slots = state.gear.map((g) =>
+    (g === readied ? "▸" : "") + "[" + GEAR[g].glyph + "] " + GEAR[g].name);
+  while (slots.length < PACK_LIMIT) slots.push("○ empty slot");
+  const needed = state.gear.includes(state.quest.neededGear)
+    ? "clue gear carried ✓"
+    : "clue: " + GEAR[state.quest.neededGear].name + " needed";
+  return '<div class="pack"><div>PACK ' + state.gear.length + "/" + PACK_LIMIT + ": <b>" +
+    slots.join(" · ") + '</b></div><div class="synergy">SYNERGY: ' + synergyLine(state.gear) +
+    " · " + needed + "</div></div>";
+}
+
+// The full-pack decision: what you found, what each swap costs, and
+// the leave-it option. Keys 1/2/3 swap, 0 refuses.
+function renderPackChoice(state) {
+  if (!state.packChoice) return "";
+  const offered = state.packChoice.offered;
+  const g = GEAR[offered];
+  let html = '<div class="packchoice"><div class="pc-title">⚖ PACK FULL — take the ' + g.name + " (" + g.glyph + ")?</div>";
+  html += '<div class="pc-row">[' + g.glyph + "] " + g.name + ": " + g.blurb + " · safe against " + g.guards +
+    " · trick " + g.trick + "." +
+    (offered === state.quest.neededGear ? ' <b class="pc-clue">★ This is the clue gear!</b>' : "") + "</div>";
+  state.gear.forEach((carried, i) => {
+    html += '<button class="choice pc-btn" data-pack="' + i + '" type="button"><b>' + (i + 1) +
+      " · swap out [" + GEAR[carried].glyph + "] " + GEAR[carried].name + "</b> — " +
+      swapConsequence(state.gear, i, offered) + ".</button>";
+  });
+  html += '<button class="choice pc-btn" data-pack="leave" type="button"><b>0 · leave the ' + g.name +
+    "</b> — keep this pack and its synergies; the gear stays here if you return.</button>";
+  html += '<div class="pc-row">Carried tricks: ' +
+    state.gear.map((c) => GEAR[c].trick).join(" · ") + " (G readies one for key 3).</div></div>";
+  return html;
+}
+
+// What changed on the way home, counted, with the home route measured
+// before and after. Orange outlines on the map mark every changed tile.
+function renderChanged(state) {
+  if (!state.pass.passChanged) return "";
+  let html = '<div class="changedbox"><div class="cb-title">⛰ THE PASS HAS CHANGED — orange outlines = changed tiles</div>';
+  html += "<div>" + state.pass.changeNotes.join(" · ") + ".</div>";
+  const hr = state.pass.homeRoute;
+  if (hr && hr.before && hr.after) {
+    html += '<div class="cb-route">HOME ROUTE before: regions ' + hr.before.seq + " (" + hr.before.steps +
+      " steps) → now: regions " + hr.after.seq + " (" + hr.after.steps + " steps)" +
+      (hr.blockedOnOldRoute ? " — your old road is blocked/changed at " + hr.blockedOnOldRoute + " tiles" : "") +
+      ". Follow the arrows to the Exit (&gt;).</div>";
+  }
+  html += "</div>";
+  return html;
+}
+
 export function renderPanel(state) {
   const region = state.playerRegion;
-  const carried = state.gear.length ? state.gear.map((g) => GEAR[g].name + " (" + GEAR[g].glyph + ")").join(", ") : "none yet";
-  const needed = state.gear.includes(state.quest.neededGear) ? "carried ✓" : GEAR[state.quest.neededGear].name + " — still needed";
   let html = "";
   html += '<div class="title">WHEN THE MOUNTAIN CALLS <span class="subtitle">The ASCII Roguelike</span></div>';
   html += '<div class="stat">SEED <b>' + state.seed + '</b> · TURN <b>' + state.turn + '</b> · REGION <b>' + (region + 1) + "/9 — " + REGION_NAMES[region] + "</b>" + (state.pass.darkRegion === region ? ' <span class="warn">DARK</span>' : "") + "</div>";
-  // Outside a fight the wind sits in the main panel; inside one, the
-  // encounter's wind box carries the same line with its consequences.
   if (!state.encounter) html += '<div class="windstat">' + windLine(state) + "</div>";
   html += '<div class="stat">HP ' + bar(state.player.hp, state.player.maxHp, "hp") + " &nbsp; ENERGY " + bar(state.player.energy, state.player.maxEnergy, "en") + "</div>";
   html += '<div class="quest"><div class="qname">QUEST: ' + state.quest.name + "</div>";
-  html += '<div class="clue">' + state.quest.clue + "</div>";
+  // During a fight the clue steps aside for the choices; the quest
+  // name, next step and route stay. Full clue shows outside combat.
+  if (!state.encounter) html += '<div class="clue">' + state.quest.clue + "</div>";
   html += '<div class="step">NEXT: ' + questStepText(state.quest, state) + "</div>";
   const route = state.finished ? null : routeInfo(state);
   if (route) html += '<div class="route">' + route.line + "</div>";
   html += "</div>";
-  html += '<div class="stat">GEAR CARRIED: <b>' + carried + "</b></div>";
-  html += '<div class="stat">CLUE GEAR: <b>' + needed + "</b></div>";
-  if (state.justFoundGear) html += '<div class="found">★ FOUND: ' + GEAR[state.justFoundGear].name + " — safe against " + GEAR[state.justFoundGear].guards + "!</div>";
-  if (state.banner) html += '<div class="banner">' + state.banner + "</div>";
-  html += renderEncounter(state);
-  // While a fight is open the panel gives its room to the choices: the map
-  // key steps aside and the log keeps only its newest lines, so all three
-  // tactical options and the retreat note stay on screen at 720px tall.
-  if (!state.encounter) {
-    html += '<div class="regions">PASS MAP — regions: 1 Trailhead · 2 Pines · 3 Icefall / 4 Gravel · 5 Saddle · 6 Blackout / 7 Scree · 8 Crevasse · 9 Sunspire. Numbers sit in each region corner; gates are +.</div>';
-    html += '<div class="legend">@ you (glowing) · →↓←↑ clue route · w/g/t/W/B foes · k Crampons · l Lantern · o Rope · ^ high · : gravel · * ice · % crevasse · X landslide · &gt; exit</div>';
+  html += renderPack(state);
+  if (state.justFoundGear && !state.encounter && !state.packChoice) {
+    html += '<div class="found">★ FOUND: ' + GEAR[state.justFoundGear].name + " — safe against " + GEAR[state.justFoundGear].guards + "!</div>";
   }
-  const logLines = state.encounter ? 1 : 3;
-  html += '<div class="log">' + state.log.slice(0, logLines).map((l) => "<div>» " + l + "</div>").join("") + "</div>";
-  html += '<div class="controls">Move: Arrows / WASD / click a tile · Encounter: keys 1 · 2 · 3 · R = new seed.</div>';
+  html += renderPackChoice(state);
+  if (!state.encounter) html += renderChanged(state);
+  html += renderEncounter(state);
   if (!state.encounter) {
+    html += '<div class="legend">@ you · arrows = clue route · + gate · S shortcut · orange = changed · ^ high : gravel * ice % crevasse X slide &gt; exit · Y/=/- ground cover is walkable</div>';
+  }
+  const logLines = state.encounter ? 1 : state.packChoice ? 2 : 3;
+  html += '<div class="log">' + state.log.slice(0, logLines).map((l) => "<div>» " + l + "</div>").join("") + "</div>";
+  html += '<div class="controls">Move Arrows/WASD/click · Fight 1·2·3·4, G ready · Pack 1·2·3/0 · R seed.</div>';
+  if (!state.encounter && !state.packChoice) {
     html += '<div class="seedrow"><button id="newseed" type="button">New seed</button> <input id="seedin" size="10" placeholder="seed"> <button id="useseed" type="button">Use seed</button></div>';
   }
-  html += '<div class="credits">All ASCII art is original, drawn for this game — no external assets. Made for the make.fun bounty “When the Mountain Calls”.</div>';
+  html += '<div class="credits">' + CREDIT + " make.fun bounty entry.</div>";
   return html;
 }
 
@@ -113,34 +214,39 @@ export function renderEncounter(state) {
   if (!enemy) return "";
   const intent = intentFor(enemy, state.turn);
   const nextIntent = intentFor(enemy, state.turn + 1);
-  const strike = strikeDamage(state, enemy);
-  const brace = bracePlan(state, enemy);
   let html = '<div class="encounter">';
   html += '<div class="enc-title">⚔ ENCOUNTER — ' + enemy.name + " (" + enemy.glyph + ")</div>";
-  html += '<div class="enc-row">Enemy HP ' + bar(enemy.hp, enemy.maxHp, "ehp") + " · You: HP " + Math.max(0, state.player.hp) + "/" + state.player.maxHp + " · Energy " + state.player.energy + "/" + state.player.maxEnergy + "</div>";
+  html += '<div class="enc-row">Enemy HP ' + bar(enemy.hp, enemy.maxHp, "ehp") +
+    " · You: HP " + Math.max(0, state.player.hp) + "/" + state.player.maxHp +
+    " · Energy " + state.player.energy + "/" + state.player.maxEnergy + "</div>";
+  html += '<div class="enc-row poiseline">POISE ' + bar(enemy.poise, enemy.maxPoise, "poise") +
+    " — break it: +4 damage, intent cancelled, poise refills</div>";
   html += '<div class="intent">ENEMY INTENT NEXT: <b>' + intent.label + '</b><div class="then">Then: ' + nextIntent.label + " · Intent cycles Strike → Charge → Guard → Wind.</div></div>";
   html += '<div class="windbox">' + windLine(state) + "<br>" + windConsequence(state, enemy) + "</div>";
   html += '<div class="enc-row">Ground — you: ' + terrainNote(state.pass, state.player.x, state.player.y) + " · enemy: " + terrainNote(state.pass, enemy.x, enemy.y) + "</div>";
-  html += '<button class="choice" data-choice="1" type="button"><b>1 · DIRECT STRIKE</b> — ' + strike.dmg + " damage" +
-    (strike.windNote ? " (" + strike.windNote + ")" : "") +
-    (strike.dark ? " (darkness spoils your aim)" : "") +
-    ", then take the full intent" +
-    (intent.id === "charge" || intent.id === "wind" ? " + gust" : "") + ".</button>";
-  html += '<button class="choice" data-choice="2" type="button"><b>2 · TAKE TERRAIN &amp; BRACE</b> — ' + brace.label + ".</button>";
-  html += '<button class="choice" data-choice="3" type="button"><b>3 · GEAR TRICK</b> — ' + gearTrickLabel(state) + ".</button>";
-  html += '<div class="tradeoff">Trade-off: Strike hits hardest but eats intent + gust · Brace halves it, holds ground, banks energy · Gear Trick spends 3 energy to deny the intent. The wind turns every 3 turns — so does the best choice.</div>';
-  html += '<div class="enc-row">Or move away to retreat — the enemy recovers +2 HP.</div>';
+  for (const n of [1, 2, 3, 4]) {
+    const f = simulateChoice(state, enemy, n);
+    html += '<button class="choice" data-choice="' + n + '" type="button"><b>' + n + " · " + f.title +
+      "</b> — " + f.detail + '<div class="forecast">' + forecastLine(f) + "</div></button>";
+  }
+  html += '<div class="tradeoff">Forecasts exact — wind/terrain/gear/poise counted. Retreat: foe +2 HP/+2 poise.</div>';
   html += "</div>";
   return html;
 }
 
 export function renderOutcome(state) {
   const s = outcomeSummary(state);
-  return '<div class="outcome"><div class="out-title">' + s.outcome + "</div>" +
+  const hr = s.homeRoute;
+  return '<div class="outcome"><pre class="out-art">' + MOUNTAIN_ART + "</pre>" +
+    '<div class="out-title">' + s.outcome + "</div>" +
     "<div>Quest: " + s.quest + " — " + (s.questDone ? "objective done" : "objective not reached") + "</div>" +
-    "<div>Farthest region: " + s.farthest + "</div>" +
-    "<div>Turns taken: " + s.turns + " · Enemies defeated: " + s.kills + "</div>" +
-    "<div>Gear carried: " + s.gear + "</div>" +
+    "<div>Farthest region: " + s.farthest + " · Turns: " + s.turns + " · Enemies defeated: " + s.kills + "</div>" +
+    "<div>Pack carried home: " + s.gear + "</div>" +
+    "<div>Synergies: " + s.synergies + "</div>" +
+    (hr && hr.before && hr.after
+      ? "<div>Home route changed: regions " + hr.before.seq + " (" + hr.before.steps + " steps) → " +
+        hr.after.seq + " (" + hr.after.steps + " steps), old road blocked at " + (hr.blockedOnOldRoute || 0) + " tiles</div>"
+      : "") +
     "<div>Seed: " + s.seed + " — same seed, same mountain. Press R for a new run.</div>" +
-    '<div class="credits">All ASCII art is original, drawn for this game — no external assets. Made for the make.fun bounty “When the Mountain Calls”.</div></div>';
+    '<div class="credits">' + CREDIT + ' Made for the make.fun bounty “When the Mountain Calls”.</div></div>';
 }

@@ -1,9 +1,9 @@
 // mountain-main.js — binds the pass, quest, combat and renderer together:
 // keyboard and mouse input, seed controls, and the on-screen refresh.
 
-import { newRun, tryMove } from "./game-state.js";
-import { chooseGearTrick, chooseStrike, chooseTerrainGuard } from "./encounter-combat.js";
-import { renderMap, renderOutcome, renderPanel } from "./board-renderer.js";
+import { newRun, resolvePackChoice, tryMove } from "./game-state.js";
+import { applyChoice, cycleReadiedGear } from "./encounter-combat.js";
+import { CREDIT, MOUNTAIN_ART, renderMap, renderOutcome, renderPanel } from "./board-renderer.js";
 import { applyShotMode } from "./screenshot-modes.js";
 
 const params = new URLSearchParams(location.search);
@@ -15,6 +15,8 @@ if (shot) applyShotMode(state, shot);
 const mapEl = document.getElementById("map");
 const panelEl = document.getElementById("panel");
 const outcomeEl = document.getElementById("outcome");
+document.getElementById("art").textContent = MOUNTAIN_ART;
+document.getElementById("artcredit").textContent = CREDIT;
 
 function draw() {
   mapEl.innerHTML = renderMap(state);
@@ -41,13 +43,18 @@ function wirePanel() {
   panelEl.querySelectorAll("[data-choice]").forEach((btn) => {
     btn.addEventListener("click", () => pickChoice(Number(btn.getAttribute("data-choice"))));
   });
+  panelEl.querySelectorAll("[data-pack]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const v = btn.getAttribute("data-pack");
+      resolvePackChoice(state, v === "leave" ? null : Number(v));
+      draw();
+    });
+  });
 }
 
 function pickChoice(n) {
   if (!state.encounter) return;
-  if (n === 1) chooseStrike(state);
-  else if (n === 2) chooseTerrainGuard(state);
-  else if (n === 3) chooseGearTrick(state);
+  applyChoice(state, n);
   draw();
 }
 
@@ -60,7 +67,19 @@ const KEYS = {
 document.addEventListener("keydown", (ev) => {
   if (ev.target && ev.target.tagName === "INPUT") return;
   if (ev.key === "r" || ev.key === "R") { restart("SEED-" + Math.floor(performance.now() % 100000)); return; }
-  if (state.encounter && (ev.key === "1" || ev.key === "2" || ev.key === "3")) {
+  if (state.packChoice && ["0", "1", "2", "3"].includes(ev.key)) {
+    resolvePackChoice(state, ev.key === "0" ? null : Number(ev.key) - 1);
+    draw();
+    ev.preventDefault();
+    return;
+  }
+  if (ev.key === "g" || ev.key === "G") {
+    cycleReadiedGear(state);
+    draw();
+    ev.preventDefault();
+    return;
+  }
+  if (state.encounter && ["1", "2", "3", "4"].includes(ev.key)) {
     pickChoice(Number(ev.key));
     ev.preventDefault();
     return;

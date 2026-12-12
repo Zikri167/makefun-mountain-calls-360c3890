@@ -20,13 +20,21 @@ export const TILE = {
   EXIT: ">",
   RELIC: "R",
   CURSE: "C",
+  SHORTCUT: "S",
 };
 
+// Six pieces of gear lie on the pass; the pack (gear-pack.js) holds
+// three, so carrying one guard always means leaving another behind.
 export const GEAR = {
-  crampons: { id: "crampons", glyph: "k", name: "Iron Crampons", guards: "ice sheets (*)", trick: "Crampon Kick" },
-  lantern: { id: "lantern", glyph: "l", name: "Storm Lantern", guards: "the dark region", trick: "Lantern Blind" },
-  rope: { id: "rope", glyph: "o", name: "Climbing Rope", guards: "crevasses (%)", trick: "Rope Trip" },
+  crampons: { id: "crampons", glyph: "k", name: "Iron Crampons", guards: "ice sheets (*)", trick: "Crampon Kick", blurb: "steady on ice; kick slows" },
+  lantern: { id: "lantern", glyph: "l", name: "Storm Lantern", guards: "the dark region", trick: "Lantern Blind", blurb: "see in the dark; blind cancels intent" },
+  rope: { id: "rope", glyph: "o", name: "Climbing Rope", guards: "crevasses (%)", trick: "Rope Trip", blurb: "cross crevasses; trip slows" },
+  iceaxe: { id: "iceaxe", glyph: "a", name: "Ice Axe", guards: "landslides (X) — climb them", trick: "Axe Hook", blurb: "climb slides; pry debris harder" },
+  cloak: { id: "cloak", glyph: "c", name: "Storm Cloak", guards: "wind gusts", trick: "Cloak Flare", blurb: "gusts land soft; flare halves intent" },
+  horn: { id: "horn", glyph: "h", name: "Signal Horn", guards: "storm wolves (they keep distance)", trick: "Horn Blast", blurb: "wolves slow; blast shatters poise" },
 };
+
+export const ALL_GEAR_IDS = Object.keys(GEAR);
 
 export const REGION_NAMES = [
   "Trailhead Hollow", "Pine Switchbacks", "Icefall Steps",
@@ -35,9 +43,33 @@ export const REGION_NAMES = [
 ];
 
 const ENEMY_KINDS = [
-  { kind: "wolf", glyph: "w", name: "Pass Wolf", hp: 12 },
-  { kind: "goat", glyph: "g", name: "Crag Goat", hp: 14 },
-  { kind: "troll", glyph: "t", name: "Saddle Troll", hp: 20 },
+  { kind: "wolf", glyph: "w", name: "Pass Wolf", hp: 12, poise: 6 },
+  { kind: "goat", glyph: "g", name: "Crag Goat", hp: 14, poise: 8 },
+  { kind: "troll", glyph: "t", name: "Saddle Troll", hp: 20, poise: 12 },
+];
+
+// Short names printed on the map itself, one per region, so the clue's
+// "Region 9 — Sunspire Shelf" can be found without counting corners.
+export const REGION_LABELS = [
+  "1·TRAILHEAD", "2·PINES", "3·ICEFALL",
+  "4·GRAVEL", "5·SADDLE", "6·BLACKOUT",
+  "7·SCREE", "8·CREVASSE", "9·SUNSPIRE",
+];
+
+// Each region scatters its own ground: the icefall is mostly ice, the
+// gravel shoulder mostly scree, the blackout basin choked with rock.
+// Counts are tiles per region interior; the renderer adds walkable
+// ground-cover glyphs in the same spirit (pines, ladders, sun glints).
+const REGION_THEMES = [
+  { wall: 8, high: 3, gravel: 4, ice: 0, crevasse: 0 },
+  { wall: 16, high: 6, gravel: 4, ice: 0, crevasse: 0 },
+  { wall: 10, high: 5, gravel: 2, ice: 16, crevasse: 2 },
+  { wall: 10, high: 4, gravel: 16, ice: 0, crevasse: 2 },
+  { wall: 12, high: 10, gravel: 8, ice: 2, crevasse: 2 },
+  { wall: 20, high: 4, gravel: 4, ice: 0, crevasse: 3 },
+  { wall: 12, high: 8, gravel: 14, ice: 0, crevasse: 2 },
+  { wall: 10, high: 4, gravel: 3, ice: 4, crevasse: 14 },
+  { wall: 10, high: 12, gravel: 4, ice: 8, crevasse: 6 },
 ];
 
 export function regionIndexAt(x, y) {
@@ -108,24 +140,25 @@ export function buildPass(seed) {
     const rx = r % 3, ry = Math.floor(r / 3);
     const x0 = rx * REGION_W + 1, y0 = ry * REGION_H + 1;
     const w = REGION_W - 2, h = REGION_H - 2;
-    const rocks = rng.int(10, 18);
-    for (let i = 0; i < rocks; i++) grid[y0 + rng.int(0, h - 1)][x0 + rng.int(0, w - 1)] = TILE.WALL;
-    for (let i = 0; i < 7; i++) grid[y0 + rng.int(0, h - 1)][x0 + rng.int(0, w - 1)] = TILE.HIGH;
-    for (let i = 0; i < 7; i++) grid[y0 + rng.int(0, h - 1)][x0 + rng.int(0, w - 1)] = TILE.GRAVEL;
-    if (r === 2 || r === 8 || rng.chance(0.35)) {
-      for (let i = 0; i < 6; i++) grid[y0 + rng.int(0, h - 1)][x0 + rng.int(0, w - 1)] = TILE.ICE;
-    }
-    if (r === 7 || r === 8 || rng.chance(0.3)) {
-      for (let i = 0; i < 5; i++) grid[y0 + rng.int(0, h - 1)][x0 + rng.int(0, w - 1)] = TILE.CREVASSE;
-    }
+    const theme = REGION_THEMES[r];
+    const scatter = (tile, count) => {
+      for (let i = 0; i < count; i++) grid[y0 + rng.int(0, h - 1)][x0 + rng.int(0, w - 1)] = tile;
+    };
+    scatter(TILE.WALL, theme.wall + rng.int(0, 4));
+    scatter(TILE.HIGH, theme.high);
+    scatter(TILE.GRAVEL, theme.gravel);
+    scatter(TILE.ICE, theme.ice);
+    scatter(TILE.CREVASSE, theme.crevasse);
   }
   // Keep region centres and the start clearing walkable.
   for (let r = 0; r < 9; r++) {
     const c = regionCenter(r);
     for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) grid[c.y + dy][c.x + dx] = TILE.FLOOR;
-    // The top-left corner of each region stays open trail: the renderer
-    // prints the region's number there, and a number never hides a rock.
-    grid[Math.floor(r / 3) * REGION_H + 1][(r % 3) * REGION_W + 1] = TILE.FLOOR;
+    // The region's name label sits on its top interior row; keep that
+    // stretch open trail so the printed name never hides a hazard.
+    const labelY = Math.floor(r / 3) * REGION_H + 1;
+    const labelX = (r % 3) * REGION_W + 1;
+    for (let i = 0; i < REGION_LABELS[r].length; i++) grid[labelY][labelX + i] = TILE.FLOOR;
   }
   const start = { x: 3, y: 3 };
   for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) grid[start.y + dy][start.x + dx] = TILE.FLOOR;
@@ -136,15 +169,16 @@ export function buildPass(seed) {
     for (let tries = 0; tries < 300; tries++) {
       const x = rx * REGION_W + rng.int(1, REGION_W - 2);
       const y = ry * REGION_H + rng.int(1, REGION_H - 2);
-      if (grid[y][x] === TILE.FLOOR && !taken.has(key(x, y))) return { x, y };
+      const onLabelRow = y % REGION_H === 1 && x % REGION_W >= 1 && x % REGION_W <= REGION_LABELS[region].length;
+      if (grid[y][x] === TILE.FLOOR && !taken.has(key(x, y)) && !onLabelRow) return { x, y };
     }
     return regionCenter(region);
   }
 
   const taken = new Set([key(start.x, start.y), key(start.x - 1, start.y)]);
-  // Gear: one piece in each of three early/mid regions, always reachable.
+  // Gear: six pieces spread over the pass, three pack slots to hold them.
   const gearSpots = {};
-  const gearRegions = { crampons: 1, lantern: 3, rope: 4 };
+  const gearRegions = { crampons: 1, iceaxe: 2, lantern: 3, rope: 4, horn: 5, cloak: 6 };
   for (const id of Object.keys(GEAR)) {
     const spot = randomFloorIn(gearRegions[id], taken);
     taken.add(key(spot.x, spot.y));
@@ -162,6 +196,7 @@ export function buildPass(seed) {
       enemies.push({
         id: eid++, kind: kind.kind, glyph: kind.glyph, name: kind.name,
         x: spot.x, y: spot.y, hp: kind.hp, maxHp: kind.hp,
+        poise: kind.poise, maxPoise: kind.poise,
         intentOffset: rng.int(0, 3), aggressive: false, slowed: 0, blinded: 0, alive: true,
       });
     }
@@ -169,6 +204,7 @@ export function buildPass(seed) {
   return {
     seed, grid, gates, darkRegion, start, gearSpots, enemies,
     questRegion: 8, passChanged: false, changeNotes: [],
+    changedTiles: [], homeRoute: null,
   };
 }
 
@@ -179,7 +215,8 @@ export function tileAt(pass, x, y) {
 
 export function isWalkable(pass, x, y, carriedGear) {
   const t = tileAt(pass, x, y);
-  if (t === TILE.WALL || t === TILE.LANDSLIDE) return false;
+  if (t === TILE.WALL) return false;
+  if (t === TILE.LANDSLIDE && !carriedGear.includes("iceaxe")) return false;
   if (t === TILE.CREVASSE && !carriedGear.includes("rope")) return false;
   return true;
 }

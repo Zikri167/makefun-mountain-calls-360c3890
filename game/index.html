@@ -8,9 +8,11 @@
   * { box-sizing: border-box; }
   html, body { margin: 0; background: #0b0f14; color: #e8f0e8; font-family: "DejaVu Sans Mono", "Courier New", monospace; }
   body { display: flex; gap: 10px; padding: 10px; height: 720px; overflow: hidden; }
-  #mapwrap { flex: 0 0 auto; }
-  #map { font-size: 14.5px; line-height: 1.08; letter-spacing: 1px; white-space: pre; background: #16202c; border: 2px solid #4a7a4a; padding: 8px; margin: 0; cursor: pointer; }
-  #map .t { display: inline-block; width: 11px; text-align: center; }
+  #leftcol { flex: 0 0 auto; display: flex; flex-direction: column; }
+  #art { font-size: 12px; line-height: 1.12; color: #7ee6a8; margin: 6px 2px 0 2px; white-space: pre; }
+  #artcredit { font-size: 11px; color: #8a9a8a; margin: 2px 2px 0 2px; }
+  #map { font-size: 14px; line-height: 1.07; letter-spacing: 0.5px; white-space: pre; background: #16202c; border: 2px solid #4a7a4a; padding: 8px; margin: 0; cursor: pointer; }
+  #map .t { display: inline-block; width: 10.5px; text-align: center; }
   #map .alt { background: rgba(255,255,255,0.085); }
   #map .wall { color: #66786a; } #map .floor { color: #9db89d; }
   #map .high { color: #ffd75e; font-weight: bold; } #map .gravel { color: #e8c088; }
@@ -24,12 +26,30 @@
   #map .routegate { color: #000; background: #ffe600; font-weight: bold; outline: 2px solid #4dd0e1; }
   #map .regionnum { color: #0b0f14; background: #e8f0e8; font-weight: bold; }
   #map .enemy { color: #ff5252; font-weight: bold; } #map .beast { color: #fff; background: #b71c1c; font-weight: bold; }
-  #map .gear { color: #69f0ae; font-weight: bold; } #map .dim { opacity: 0.28; }
-  #panel { flex: 1 1 auto; min-width: 430px; font-size: 14px; line-height: 1.22; overflow: hidden; }
+  #map .gear { color: #062b16; background: #69f0ae; font-weight: bold; } #map .dim { opacity: 0.28; }
+  #map .regionlabel { color: #ffe9a8; background: rgba(74,58,10,0.85); font-weight: bold; }
+  #map .shortcut { color: #0b0f14; background: #ff9a3d; font-weight: bold; }
+  #map .changed { outline: 2px solid #ff9a3d; outline-offset: -2px; }
+  #map .objective { outline: 2px solid #ffe600; outline-offset: -1px; }
+  #map .d0 { color: #8fae6a; } #map .d1 { color: #4f9e5f; } #map .d2 { color: #6fc3d8; }
+  #map .d3 { color: #c8a86a; } #map .d4 { color: #a8c8e8; } #map .d5 { color: #5a6a7a; }
+  #map .d6 { color: #d8b88a; } #map .d7 { color: #b88ad8; } #map .d8 { color: #e8d88a; }
+  #panel { flex: 1 1 auto; min-width: 430px; font-size: 13.5px; line-height: 1.2; overflow: hidden; }
   .title { font-size: 21px; font-weight: bold; color: #ffe600; letter-spacing: 1px; }
   .subtitle { font-size: 14px; color: #9dff57; margin-bottom: 2px; }
   .stat { margin: 1px 0; } .warn { color: #ff5252; font-weight: bold; }
-  .bar.hp { color: #ff6b6b; } .bar.en { color: #4dd0e1; } .bar.ehp { color: #ff5252; }
+  .bar.hp { color: #ff6b6b; } .bar.en { color: #4dd0e1; } .bar.ehp { color: #ff5252; } .bar.poise { color: #ffb74d; }
+  .pack { border: 2px solid #69f0ae; background: #0a1f14; padding: 4px 8px; margin: 4px 0; font-size: 13px; }
+  .synergy { color: #a7ffcb; font-size: 12.5px; }
+  .packchoice { border: 3px solid #69f0ae; background: #0d2417; padding: 5px 8px; margin: 4px 0; }
+  .pc-title { font-size: 16px; font-weight: bold; color: #69f0ae; }
+  .pc-row { font-size: 12.5px; margin: 2px 0; } .pc-clue { color: #ffe600; }
+  .pc-btn { background: #123524; border-color: #69f0ae; color: #eafff2; }
+  .changedbox { border: 3px solid #ff9a3d; background: #2a1608; padding: 5px 8px; margin: 4px 0; font-size: 13px; }
+  .cb-title { font-weight: bold; color: #ffb74d; font-size: 14.5px; }
+  .cb-route { color: #ffe0b2; font-weight: bold; margin-top: 2px; }
+  .poiseline { color: #ffcc80; font-weight: bold; }
+  .forecast { font-size: 11.5px; color: #aee9ff; margin-top: 1px; }
   .windstat { font-size: 13px; color: #aee9ff; background: #0d2430; border-left: 4px solid #4dd0e1; padding: 3px 7px; margin: 3px 0; }
   .quest { border: 2px solid #ffe600; background: #1a1f0a; padding: 5px 8px; margin: 4px 0; }
   .qname { font-size: 16.5px; font-weight: bold; color: #ffe600; }
@@ -45,19 +65,20 @@
   .windbox { font-size: 12.5px; color: #dff6ff; background: #0d2430; border: 2px solid #4dd0e1; padding: 3px 7px; margin: 3px 0; line-height: 1.22; }
   .enc-row { margin: 1px 0; font-size: 12.5px; }
   .tradeoff { font-size: 12.5px; color: #ffd75e; background: #33290a; border-left: 4px solid #ffe600; padding: 3px 7px; margin: 3px 0; }
-  .choice { display: block; width: 100%; text-align: left; font: inherit; font-size: 13.5px; line-height: 1.2; background: #2a2a12; color: #fff9c4; border: 2px solid #ffe600; padding: 3px 7px; margin: 2px 0; cursor: pointer; }
+  .choice { display: block; width: 100%; text-align: left; font: inherit; font-size: 13px; line-height: 1.18; background: #2a2a12; color: #fff9c4; border: 2px solid #ffe600; padding: 3px 7px; margin: 2px 0; cursor: pointer; }
   .choice:hover { background: #44441c; }
   .regions, .legend { font-size: 12px; color: #a8c8a8; margin: 4px 0; }
   .log { font-size: 13px; color: #cfe8cf; border-top: 1px solid #3a5a3a; padding-top: 4px; margin-top: 4px; }
   .controls { font-size: 12.5px; color: #9db8d8; margin-top: 4px; }
   .seedrow { margin: 4px 0; } .seedrow button, .seedrow input { font: inherit; font-size: 12.5px; }
   .credits { font-size: 11.5px; color: #8a9a8a; margin-top: 4px; }
-  #outcome { position: fixed; left: 50%; top: 50%; transform: translate(-50%,-50%); width: 760px; background: #0d1a0d; border: 4px solid #ffe600; padding: 26px 32px; font-size: 19px; line-height: 1.5; display: none; z-index: 5; }
-  .out-title { font-size: 30px; font-weight: bold; color: #ffe600; margin-bottom: 12px; }
+  #outcome { position: fixed; left: 54%; top: 50%; transform: translate(-50%,-50%); width: 660px; background: rgba(13,26,13,0.97); border: 4px solid #ffe600; padding: 16px 24px; font-size: 16px; line-height: 1.45; display: none; z-index: 5; }
+  .out-title { font-size: 27px; font-weight: bold; color: #ffe600; margin: 6px 0 8px 0; }
+  .out-art { font-size: 12px; line-height: 1.12; color: #7ee6a8; margin: 0; white-space: pre; }
 </style>
 </head>
 <body>
-<div id="mapwrap"><pre id="map" aria-label="ASCII mountain pass map"></pre></div>
+<div id="leftcol"><pre id="map" aria-label="ASCII mountain pass map"></pre><pre id="art" aria-label="Original ASCII mountain art"></pre><div id="artcredit"></div></div>
 <div id="panel" aria-live="polite"></div>
 <div id="outcome"></div>
 <script type="module" src="./src/mountain-main.js"></script>

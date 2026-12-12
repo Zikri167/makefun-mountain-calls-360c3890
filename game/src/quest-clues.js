@@ -2,7 +2,7 @@
 // The clue always names the real destination region and the real gear needed.
 
 import { makeRng } from "./seeded-rng.js";
-import { GEAR, REGION_NAMES, TILE, findPathTiles, regionCenter, regionIndexAt } from "./pass-builder.js";
+import { ALL_GEAR_IDS, GEAR, REGION_NAMES, TILE, findPathTiles, regionCenter, regionIndexAt } from "./pass-builder.js";
 
 export const QUEST_TYPES = ["relic", "curse", "beast"];
 
@@ -34,7 +34,7 @@ export function buildQuest(pass) {
     target = regionCenter(region);
     pass.enemies.push({
       id: 900, kind: "beast", glyph: "B", name: "Pass Beast",
-      x: target.x, y: target.y, hp: 30, maxHp: 30,
+      x: target.x, y: target.y, hp: 30, maxHp: 30, poise: 16, maxPoise: 16,
       intentOffset: rng.int(0, 3), aggressive: true, slowed: 0, blinded: 0, alive: true, isBeast: true,
     });
   }
@@ -88,7 +88,7 @@ export function routeInfo(state) {
   if (!tiles) {
     // No walk with the gear in hand (a crevasse bars the way): still show
     // the true line of gates, and let the panel say gear is missing.
-    tiles = findPathTiles(state.pass, state.player, goal, ["crampons", "lantern", "rope"]);
+    tiles = findPathTiles(state.pass, state.player, goal, ALL_GEAR_IDS);
     needsGear = !!tiles;
   }
   if (!tiles) return null;
