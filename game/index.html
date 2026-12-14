@@ -14,7 +14,7 @@
   #map { font-size: 14px; line-height: 1.07; letter-spacing: 0.5px; white-space: pre; background: #16202c; border: 2px solid #4a7a4a; padding: 8px; margin: 0; cursor: pointer; }
   #map .t { display: inline-block; width: 10.5px; text-align: center; }
   #map .alt { background: rgba(255,255,255,0.085); }
-  #map .wall { color: #66786a; } #map .floor { color: #9db89d; }
+  #map .wall { color: #46544c; } #map .floor { color: #5f7a68; }
   #map .high { color: #ffd75e; font-weight: bold; } #map .gravel { color: #e8c088; }
   #map .ice { color: #7ee6ff; font-weight: bold; } #map .crevasse { color: #ff7ee2; font-weight: bold; }
   #map .gate { color: #0b0f14; background: #9dff57; font-weight: bold; } #map .landslide { color: #ff9a3d; font-weight: bold; }
@@ -27,48 +27,64 @@
   #map .regionnum { color: #0b0f14; background: #e8f0e8; font-weight: bold; }
   #map .enemy { color: #ff5252; font-weight: bold; } #map .beast { color: #fff; background: #b71c1c; font-weight: bold; }
   #map .gear { color: #062b16; background: #69f0ae; font-weight: bold; } #map .dim { opacity: 0.28; }
-  #map .regionlabel { color: #ffe9a8; background: rgba(74,58,10,0.85); font-weight: bold; }
+  #map .regionlabel { color: #1a1405; background: #ffd75e; font-weight: bold; }
+  #map .enemy { background: rgba(255,82,82,0.25); outline: 1px solid #ff5252; }
+  #map .high, #map .gravel, #map .ice, #map .crevasse { font-size: 15px; }
   #map .shortcut { color: #0b0f14; background: #ff9a3d; font-weight: bold; }
   #map .changed { outline: 2px solid #ff9a3d; outline-offset: -2px; }
   #map .objective { outline: 2px solid #ffe600; outline-offset: -1px; }
   #map .d0 { color: #8fae6a; } #map .d1 { color: #4f9e5f; } #map .d2 { color: #6fc3d8; }
   #map .d3 { color: #c8a86a; } #map .d4 { color: #a8c8e8; } #map .d5 { color: #5a6a7a; }
   #map .d6 { color: #d8b88a; } #map .d7 { color: #b88ad8; } #map .d8 { color: #e8d88a; }
-  #panel { flex: 1 1 auto; min-width: 430px; font-size: 13.5px; line-height: 1.2; overflow: hidden; }
-  .title { font-size: 21px; font-weight: bold; color: #ffe600; letter-spacing: 1px; }
-  .subtitle { font-size: 14px; color: #9dff57; margin-bottom: 2px; }
+  #panel { flex: 1 1 auto; min-width: 430px; font-size: 14.5px; line-height: 1.22; overflow: hidden; }
+  .title { font-size: 24px; font-weight: bold; color: #ffe600; letter-spacing: 0.5px; }
+  .subtitle { font-size: 15px; color: #9dff57; margin-bottom: 2px; }
   .stat { margin: 1px 0; } .warn { color: #ff5252; font-weight: bold; }
   .bar.hp { color: #ff6b6b; } .bar.en { color: #4dd0e1; } .bar.ehp { color: #ff5252; } .bar.poise { color: #ffb74d; }
-  .pack { border: 2px solid #69f0ae; background: #0a1f14; padding: 4px 8px; margin: 4px 0; font-size: 13px; }
-  .synergy { color: #a7ffcb; font-size: 12.5px; }
+  .pack { border: 2px solid #69f0ae; background: #0a1f14; padding: 4px 8px; margin: 4px 0; font-size: 14px; }
+  .synergy { color: #a7ffcb; font-size: 13px; }
   .packchoice { border: 3px solid #69f0ae; background: #0d2417; padding: 5px 8px; margin: 4px 0; }
-  .pc-title { font-size: 16px; font-weight: bold; color: #69f0ae; }
-  .pc-row { font-size: 12.5px; margin: 2px 0; } .pc-clue { color: #ffe600; }
+  .pc-title { font-size: 18px; font-weight: bold; color: #69f0ae; }
+  .pc-row { font-size: 13.5px; margin: 2px 0; } .pc-clue { color: #ffe600; }
   .pc-btn { background: #123524; border-color: #69f0ae; color: #eafff2; }
-  .changedbox { border: 3px solid #ff9a3d; background: #2a1608; padding: 5px 8px; margin: 4px 0; font-size: 13px; }
-  .cb-title { font-weight: bold; color: #ffb74d; font-size: 14.5px; }
-  .cb-route { color: #ffe0b2; font-weight: bold; margin-top: 2px; }
+  .changedbox { border: 3px solid #ff9a3d; background: #2a1608; padding: 6px 9px; margin: 4px 0; font-size: 14px; }
+  .cb-title { font-weight: bold; color: #ffb74d; font-size: 17px; }
+  .cb-route { margin-top: 4px; font-size: 15.5px; line-height: 1.35; }
+  .cb-before { color: #ff8a80; font-weight: bold; text-decoration: line-through; }
+  .cb-now { color: #9dff57; font-weight: bold; }
   .poiseline { color: #ffcc80; font-weight: bold; }
   .forecast { font-size: 11.5px; color: #aee9ff; margin-top: 1px; }
   .windstat { font-size: 13px; color: #aee9ff; background: #0d2430; border-left: 4px solid #4dd0e1; padding: 3px 7px; margin: 3px 0; }
   .quest { border: 2px solid #ffe600; background: #1a1f0a; padding: 5px 8px; margin: 4px 0; }
-  .qname { font-size: 16.5px; font-weight: bold; color: #ffe600; }
-  .clue { font-size: 14.5px; color: #fff9c4; margin: 1px 0; }
-  .step { font-size: 13.5px; color: #9dff57; font-weight: bold; }
-  .route { font-size: 13px; color: #aee9ff; margin-top: 1px; }
+  .qname { font-size: 18px; font-weight: bold; color: #ffe600; }
+  .clue { font-size: 15px; color: #fff9c4; margin: 1px 0; }
+  .step { font-size: 14.5px; color: #9dff57; font-weight: bold; }
+  .route { font-size: 13.5px; color: #aee9ff; margin-top: 1px; }
   .found { background: #1d6b1d; color: #fff; font-weight: bold; padding: 3px 8px; margin: 4px 0; font-size: 14px; }
   .banner { background: #b71c1c; color: #fff; font-weight: bold; padding: 6px 9px; margin: 5px 0; font-size: 14.5px; border: 2px solid #ff9a3d; }
-  .encounter { border: 3px solid #ff5252; background: #220d0d; padding: 4px 8px; margin: 4px 0; }
-  .enc-title { font-size: 17.5px; font-weight: bold; color: #ff8a80; }
-  .intent { font-size: 15px; background: #4a1414; color: #fff; padding: 3px 8px; margin: 3px 0; }
-  .intent .then { font-size: 12px; color: #ffc9c9; margin-top: 1px; }
-  .windbox { font-size: 12.5px; color: #dff6ff; background: #0d2430; border: 2px solid #4dd0e1; padding: 3px 7px; margin: 3px 0; line-height: 1.22; }
-  .enc-row { margin: 1px 0; font-size: 12.5px; }
+  .encounter { border: 3px solid #ff5252; background: #220d0d; padding: 5px 8px; margin: 4px 0; }
+  .enc-title { font-size: 20px; font-weight: bold; color: #ff8a80; }
+  .intent { font-size: 16.5px; font-weight: bold; background: #6b1616; color: #fff; padding: 5px 9px; margin: 4px 0; border: 2px solid #ff8a80; }
+  .intent .then { font-size: 12.5px; font-weight: normal; color: #ffc9c9; margin-top: 2px; }
+  .enc-row { margin: 1px 0; font-size: 14.5px; font-weight: bold; }
+  .enc-sub { font-size: 13px; color: #ffd9d9; }
   .tradeoff { font-size: 12.5px; color: #ffd75e; background: #33290a; border-left: 4px solid #ffe600; padding: 3px 7px; margin: 3px 0; }
-  .choice { display: block; width: 100%; text-align: left; font: inherit; font-size: 13px; line-height: 1.18; background: #2a2a12; color: #fff9c4; border: 2px solid #ffe600; padding: 3px 7px; margin: 2px 0; cursor: pointer; }
+  .choice { display: block; width: 100%; text-align: left; font: inherit; line-height: 1.2; background: #2a2a12; color: #fff9c4; border: 2px solid #ffe600; padding: 4px 8px; margin: 3px 0; cursor: pointer; }
   .choice:hover { background: #44441c; }
-  .regions, .legend { font-size: 12px; color: #a8c8a8; margin: 4px 0; }
-  .log { font-size: 13px; color: #cfe8cf; border-top: 1px solid #3a5a3a; padding-top: 4px; margin-top: 4px; }
+  .choice-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: 15.5px; }
+  .choice-detail { display: block; font-size: 13px; color: #e8e4c8; margin-top: 1px; }
+  .verdict { font-size: 13px; font-weight: bold; padding: 1px 7px; white-space: nowrap; }
+  .verdict.good { background: #1d6b1d; color: #d8ffd8; }
+  .verdict.warn { background: #8a6d00; color: #fff3c4; }
+  .verdict.bad { background: #8e1414; color: #ffd9d9; }
+  .verdict.neutral { background: #37474f; color: #e0f2f1; }
+  .chips { display: block; margin-top: 3px; }
+  .chip { display: inline-block; font-size: 12.5px; font-weight: bold; padding: 1px 5px; margin: 1px 2px 1px 0; background: #16202c; }
+  .chip.good { color: #9dff57; border: 1px solid #4a7a4a; }
+  .chip.bad { color: #ff8a80; border: 1px solid #8e3a3a; }
+  .chip.flat { color: #aee9ff; border: 1px solid #33505e; font-weight: normal; }
+  .regions, .legend { font-size: 13px; color: #c8e0c8; margin: 4px 0; }
+  .log { font-size: 13.5px; color: #cfe8cf; border-top: 1px solid #3a5a3a; padding-top: 4px; margin-top: 4px; }
   .controls { font-size: 12.5px; color: #9db8d8; margin-top: 4px; }
   .seedrow { margin: 4px 0; } .seedrow button, .seedrow input { font: inherit; font-size: 12.5px; }
   .credits { font-size: 11.5px; color: #8a9a8a; margin-top: 4px; }

@@ -505,6 +505,40 @@ export function forecastLine(f) {
     " · " + f.moveNote + " · " + f.intentNote;
 }
 
+// The mountain's verdict on each choice, read off the same four
+// simulations the forecasts print. One loud tag per button so the
+// trade-off is legible at a glance: what kills, what breaks poise,
+// what cancels the intent, what is safest, and what will hurt.
+// Tags are computed, never scripted — change the ground, the wind or
+// the pack and the verdicts move with the arithmetic.
+export function choiceVerdicts(state, enemy) {
+  const sims = [1, 2, 3, 4].map((n) => simulateChoice(state, enemy, n));
+  const open = sims.filter((f) => !f.blocked);
+  const mostDamage = open.length ? Math.max(...open.map((f) => f.dmg)) : 0;
+  const leastHurt = open.length
+    ? Math.min(...open.map((f) => f.playerHpBefore - f.playerHpAfter)) : 0;
+  return sims.map((f) => {
+    if (f.blocked) return { choice: f.choice, tag: "✕ CANNOT", tone: "bad" };
+    const hurt = f.playerHpBefore - f.playerHpAfter;
+    const shoved = f.to.x !== f.from.x || f.to.y !== f.from.y;
+    if (f.playerDead) return { choice: f.choice, tag: "☠ YOU DIE", tone: "bad" };
+    if (f.foeDead) return { choice: f.choice, tag: "★ KILLS IT", tone: "good" };
+    if (f.broke) return { choice: f.choice, tag: "★ BREAKS POISE — intent cancelled", tone: "good" };
+    if (/cancelled/.test(f.intentNote)) return { choice: f.choice, tag: "★ CANCELS INTENT", tone: "good" };
+    if (hurt === leastHurt && hurt <= 1 && f.dmg < mostDamage) {
+      return { choice: f.choice, tag: "◆ SAFEST — hold your ground", tone: "good" };
+    }
+    if (f.dmg === mostDamage && hurt >= 3) {
+      return { choice: f.choice, tag: "▲ MOST DAMAGE, but −" + hurt + " HP" + (shoved ? " + shoved" : ""), tone: "warn" };
+    }
+    if (hurt >= 3) {
+      return { choice: f.choice, tag: "▼ RISKY — −" + hurt + " HP" + (shoved ? ", gust shoves you" : ""), tone: "bad" };
+    }
+    if (f.dmg === mostDamage) return { choice: f.choice, tag: "▲ MOST DAMAGE", tone: "warn" };
+    return { choice: f.choice, tag: "◆ STEADY — −" + hurt + " HP", tone: "neutral" };
+  });
+}
+
 // Apply a simulated choice to the real state. This is the only way the
 // four choices resolve, so forecast and outcome share every number.
 export function applyChoice(state, choice) {

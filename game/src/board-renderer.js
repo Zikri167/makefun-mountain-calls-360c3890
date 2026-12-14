@@ -5,8 +5,8 @@
 // encounter buttons carry the exact forecast for every choice.
 
 import { GEAR, PASS_H, PASS_W, REGION_H, REGION_LABELS, REGION_NAMES, REGION_W, TILE, regionIndexAt } from "./pass-builder.js";
-import { forecastLine, intentFor, readiedGearId, simulateChoice, terrainNote, windConsequence, windLine } from "./encounter-combat.js";
-import { PACK_LIMIT, swapConsequence, synergyLine } from "./gear-pack.js";
+import { choiceVerdicts, gustLanding, intentFor, readiedGearId, simulateChoice, terrainNote, windAt, windLine } from "./encounter-combat.js";
+import { PACK_LIMIT, activeSynergies, swapConsequence, synergyLine } from "./gear-pack.js";
 import { outcomeSummary, questStepText } from "./game-state.js";
 import { routeInfo } from "./quest-clues.js";
 
@@ -38,16 +38,19 @@ const ROUTE_PAINTABLE = new Set([TILE.FLOOR, TILE.HIGH, TILE.GRAVEL]);
 // Walkable ground cover per region: pines in the switchbacks, ladder
 // rungs in the crevasses, wind streaks on the saddle, sun glints on
 // Sunspire. Pure decoration — every glyph here is safe to stand on.
+// Sparse on purpose: at contact-sheet size dense cover reads as noise
+// and buries the glyphs that matter (@, gates, hazards, route arrows).
+// A whisper of theme per region, then quiet trail.
 const GROUND_COVER = [
-  [[",", 20], ['"', 7]],            // Trailhead grass
-  [["Y", 17], [",", 8]],            // Pine Switchbacks
-  [["~", 15], ["'", 11]],           // Icefall melt lines
-  [[";", 17], [",", 7]],            // Gravel Shoulder
-  [["-", 15], ["~", 9]],            // Wind Saddle streaks
-  [["`", 9]],                       // Blackout Basin, sparse
-  [["/", 11], ["\\", 11]],          // Scree Cathedral shards
-  [["=", 15], ["-", 7]],            // Crevasse Ladders rungs
-  [["'", 16], [".", 8]],            // Sunspire glints
+  [[",", 7]],                       // Trailhead grass
+  [["Y", 8]],                       // Pine Switchbacks
+  [["~", 6]],                       // Icefall melt lines
+  [[";", 7]],                       // Gravel Shoulder
+  [["-", 7]],                       // Wind Saddle streaks
+  [["`", 4]],                       // Blackout Basin, sparse
+  [["/", 6]],                       // Scree Cathedral shards
+  [["=", 7]],                       // Crevasse Ladders rungs
+  [["'", 6]],                       // Sunspire glints
 ];
 
 function groundGlyph(region, x, y) {
@@ -145,14 +148,24 @@ function renderPackChoice(state) {
     " · trick " + g.trick + "." +
     (offered === state.quest.neededGear ? ' <b class="pc-clue">★ This is the clue gear!</b>' : "") + "</div>";
   state.gear.forEach((carried, i) => {
-    html += '<button class="choice pc-btn" data-pack="' + i + '" type="button"><b>' + (i + 1) +
-      " · swap out [" + GEAR[carried].glyph + "] " + GEAR[carried].name + "</b> — " +
-      swapConsequence(state.gear, i, offered) + ".</button>";
+    const after = state.gear.slice();
+    after[i] = offered;
+    const synAfter = activeSynergies(after).length;
+    const tag = synAfter >= 2 ? "★★ " + synAfter + " synergies"
+      : synAfter === 1 ? "★ 1 synergy" : "no synergy left";
+    html += '<button class="choice pc-btn" data-pack="' + i + '" type="button">' +
+      '<span class="choice-head"><b>' + (i + 1) + " · swap out [" + GEAR[carried].glyph + "] " +
+      GEAR[carried].name + '</b><span class="verdict ' + (synAfter >= 2 ? "good" : synAfter === 1 ? "warn" : "bad") +
+      '">' + tag + "</span></span>" +
+      '<span class="choice-detail">' + swapConsequence(state.gear, i, offered) + ".</span></button>";
   });
-  html += '<button class="choice pc-btn" data-pack="leave" type="button"><b>0 · leave the ' + g.name +
-    "</b> — keep this pack and its synergies; the gear stays here if you return.</button>";
-  html += '<div class="pc-row">Carried tricks: ' +
-    state.gear.map((c) => GEAR[c].trick).join(" · ") + " (G readies one for key 3).</div></div>";
+  html += '<button class="choice pc-btn" data-pack="leave" type="button">' +
+    '<span class="choice-head"><b>0 · leave the ' + g.name + '</b>' +
+    '<span class="verdict neutral">keep this pack</span></span>' +
+    '<span class="choice-detail">Synergies stay; the ' + g.name + " waits here if you return" +
+    (offered === state.quest.neededGear ? " — but the clue asked for it!" : ".") + "</span></button>";
+  html += '<div class="pc-row">Tricks: ' +
+    state.gear.map((c) => GEAR[c].trick).join(" · ") + " (G readies, key 3 fires).</div></div>";
   return html;
 }
 
@@ -164,10 +177,11 @@ function renderChanged(state) {
   html += "<div>" + state.pass.changeNotes.join(" · ") + ".</div>";
   const hr = state.pass.homeRoute;
   if (hr && hr.before && hr.after) {
-    html += '<div class="cb-route">HOME ROUTE before: regions ' + hr.before.seq + " (" + hr.before.steps +
-      " steps) → now: regions " + hr.after.seq + " (" + hr.after.steps + " steps)" +
-      (hr.blockedOnOldRoute ? " — your old road is blocked/changed at " + hr.blockedOnOldRoute + " tiles" : "") +
-      ". Follow the arrows to the Exit (&gt;).</div>";
+    html += '<div class="cb-route"><span class="cb-before">OLD ROAD&nbsp; ' + hr.before.seq +
+      " · " + hr.before.steps + " steps" +
+      (hr.blockedOnOldRoute ? " · ✕ blocked at " + hr.blockedOnOldRoute + " tiles" : "") + "</span><br>" +
+      '<span class="cb-now">NEW ROAD&nbsp; ' + hr.after.seq + " · " + hr.after.steps +
+      " steps · follow the arrows to Exit (&gt;)</span></div>";
   }
   html += "</div>";
   return html;
@@ -185,7 +199,9 @@ export function renderPanel(state) {
   // name, next step and route stay. Full clue shows outside combat.
   if (!state.encounter) html += '<div class="clue">' + state.quest.clue + "</div>";
   html += '<div class="step">NEXT: ' + questStepText(state.quest, state) + "</div>";
-  const route = state.finished ? null : routeInfo(state);
+  // Mid-fight the route line yields its space to the four choices;
+  // the arrows on the map still show the way.
+  const route = state.finished || state.encounter ? null : routeInfo(state);
   if (route) html += '<div class="route">' + route.line + "</div>";
   html += "</div>";
   html += renderPack(state);
@@ -196,10 +212,13 @@ export function renderPanel(state) {
   if (!state.encounter) html += renderChanged(state);
   html += renderEncounter(state);
   if (!state.encounter) {
-    html += '<div class="legend">@ you · arrows = clue route · + gate · S shortcut · orange = changed · ^ high : gravel * ice % crevasse X slide &gt; exit · Y/=/- ground cover is walkable</div>';
+    html += '<div class="legend"><b>@</b> you · <b>arrows</b> clue route · <b>+</b> gate · <b>S</b> shortcut · <b>orange</b> changed · <b>^</b> high <b>:</b> gravel <b>*</b> ice <b>%</b> crevasse <b>X</b> landslide <b>&gt;</b> exit</div>';
   }
-  const logLines = state.encounter ? 1 : state.packChoice ? 2 : 3;
-  html += '<div class="log">' + state.log.slice(0, logLines).map((l) => "<div>» " + l + "</div>").join("") + "</div>";
+  // No log wall mid-fight: the verdict tags already say what matters.
+  if (!state.encounter) {
+    const logLines = state.packChoice ? 1 : 3;
+    html += '<div class="log">' + state.log.slice(0, logLines).map((l) => "<div>» " + l + "</div>").join("") + "</div>";
+  }
   html += '<div class="controls">Move Arrows/WASD/click · Fight 1·2·3·4, G ready · Pack 1·2·3/0 · R seed.</div>';
   if (!state.encounter && !state.packChoice) {
     html += '<div class="seedrow"><button id="newseed" type="button">New seed</button> <input id="seedin" size="10" placeholder="seed"> <button id="useseed" type="button">Use seed</button></div>';
@@ -208,28 +227,64 @@ export function renderPanel(state) {
   return html;
 }
 
+// One forecast chip: label, before→after, coloured by who it helps.
+function chip(label, before, after, goodWhenDown) {
+  const delta = after - before;
+  const tone = delta === 0 ? "flat" : (delta < 0) === goodWhenDown ? "good" : "bad";
+  return '<span class="chip ' + tone + '">' + label + " " + before + "→" + after + "</span>";
+}
+
 export function renderEncounter(state) {
   if (!state.encounter) return "";
   const enemy = state.pass.enemies.find((e) => e.id === state.encounter.enemyId);
   if (!enemy) return "";
   const intent = intentFor(enemy, state.turn);
-  const nextIntent = intentFor(enemy, state.turn + 1);
+  const wind = windAt(state.turn);
+  const verdicts = choiceVerdicts(state, enemy);
   let html = '<div class="encounter">';
-  html += '<div class="enc-title">⚔ ENCOUNTER — ' + enemy.name + " (" + enemy.glyph + ")</div>";
-  html += '<div class="enc-row">Enemy HP ' + bar(enemy.hp, enemy.maxHp, "ehp") +
-    " · You: HP " + Math.max(0, state.player.hp) + "/" + state.player.maxHp +
-    " · Energy " + state.player.energy + "/" + state.player.maxEnergy + "</div>";
-  html += '<div class="enc-row poiseline">POISE ' + bar(enemy.poise, enemy.maxPoise, "poise") +
-    " — break it: +4 damage, intent cancelled, poise refills</div>";
-  html += '<div class="intent">ENEMY INTENT NEXT: <b>' + intent.label + '</b><div class="then">Then: ' + nextIntent.label + " · Intent cycles Strike → Charge → Guard → Wind.</div></div>";
-  html += '<div class="windbox">' + windLine(state) + "<br>" + windConsequence(state, enemy) + "</div>";
-  html += '<div class="enc-row">Ground — you: ' + terrainNote(state.pass, state.player.x, state.player.y) + " · enemy: " + terrainNote(state.pass, enemy.x, enemy.y) + "</div>";
+  html += '<div class="enc-title">⚔ ' + enemy.name + " (" + enemy.glyph + ") blocks the trail!</div>";
+  html += '<div class="enc-row">FOE HP ' + bar(enemy.hp, enemy.maxHp, "ehp") +
+    ' &nbsp;<span class="poiseline">POISE ' + bar(enemy.poise, enemy.maxPoise, "poise") + "</span></div>";
+  html += '<div class="enc-sub">Break poise: +4 dmg, intent cancelled · you: ' +
+    terrainNote(state.pass, state.player.x, state.player.y) +
+    " · foe: " + terrainNote(state.pass, enemy.x, enemy.y) + "</div>";
+  // The stakes, in one loud line: what happens if the intent lands,
+  // including where the gust would throw you and what that landing
+  // costs without the right gear in the pack.
+  let stakes = "";
+  if (intent.id === "wind" || intent.id === "charge") {
+    const landing = gustLanding(state);
+    stakes = landing.blocked
+      ? " · gust " + wind.name + " has nowhere to throw you"
+      : " · gust throws you " + wind.name + " onto " + terrainNote(state.pass, landing.x, landing.y) +
+        (landing.cost > 0 ? " (+" + landing.cost + " — wrong gear!)" : " (your gear saves you)");
+  }
+  html += '<div class="intent">⚠ NEXT: ' + intent.label + stakes +
+    '<div class="then">' + windLine(state) + " · then " +
+    intentFor(enemy, state.turn + 1).label.split(" — ")[0] + "</div></div>";
   for (const n of [1, 2, 3, 4]) {
     const f = simulateChoice(state, enemy, n);
-    html += '<button class="choice" data-choice="' + n + '" type="button"><b>' + n + " · " + f.title +
-      "</b> — " + f.detail + '<div class="forecast">' + forecastLine(f) + "</div></button>";
+    const v = verdicts[n - 1];
+    html += '<button class="choice" data-choice="' + n + '" type="button">' +
+      '<span class="choice-head"><b>' + n + " · " + f.title + '</b>' +
+      '<span class="verdict ' + v.tone + '">' + v.tag + "</span></span>" +
+      '<span class="choice-detail">' + f.detail + "</span>";
+    if (f.blocked) {
+      html += '<span class="chips"><span class="chip bad">' + f.blocked + "</span></span>";
+    } else {
+      html += '<span class="chips">' +
+        chip("FOE", f.foeHpBefore, f.foeHpAfter, true) +
+        (f.broke
+          ? '<span class="chip good">POISE BREAK +4</span>'
+          : chip("POISE", f.poiseBefore, f.poiseAfter, true)) +
+        chip("YOU", f.playerHpBefore, f.playerHpAfter, false) +
+        chip("⚡", f.energyBefore, f.energyAfter, false) +
+        '<span class="chip flat">' + f.moveNote.replace(" onto ", " → ").replace(/ \(.\)/g, "") +
+        (/cancelled|guards|defeated/.test(f.intentNote) ? " · " + f.intentNote : "") + "</span></span>";
+    }
+    html += "</button>";
   }
-  html += '<div class="tradeoff">Forecasts exact — wind/terrain/gear/poise counted. Retreat: foe +2 HP/+2 poise.</div>';
+  html += '<div class="tradeoff">Every number exact — wind, terrain, gear, poise counted. Retreat (move away): foe +2 HP/+2 poise.</div>';
   html += "</div>";
   return html;
 }

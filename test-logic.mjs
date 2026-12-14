@@ -1,7 +1,7 @@
 // test-logic.mjs — headless checks for the mountain pass rules (dev only, not shipped in game/).
 import { newRun, tryMove, collectGear, resolvePackChoice } from "./game/src/game-state.js";
 import { ALL_GEAR_IDS, GEAR, REGION_LABELS, TILE, findPath, isWalkable, regionIndexAt } from "./game/src/pass-builder.js";
-import { applyChoice, chooseGround, chooseStrike, chooseTerrainGuard, cycleReadiedGear, forecastLine, groundPlan, intentFor, readiedGearId, simulateChoice, startEncounter, strikeDamage, windAt } from "./game/src/encounter-combat.js";
+import { applyChoice, choiceVerdicts, chooseGround, chooseStrike, chooseTerrainGuard, cycleReadiedGear, forecastLine, groundPlan, intentFor, readiedGearId, simulateChoice, startEncounter, strikeDamage, windAt } from "./game/src/encounter-combat.js";
 import { PACK_LIMIT, activeSynergies, swapConsequence } from "./game/src/gear-pack.js";
 import { MOUNTAIN_ART, renderOutcome, renderPanel } from "./game/src/board-renderer.js";
 import { routeInfo } from "./game/src/quest-clues.js";
@@ -275,6 +275,27 @@ for (const seed of ["MOUNTAIN-1", "ALPHA-7", "ZULU-99"]) {
     "changed=" + h.pass.changedTiles.length + " blocked=" + (h.pass.homeRoute || {}).blockedOnOldRoute);
   check("route home exists with carried pack after change",
     findPath(h.pass, h.player, h.pass.start, h.gear) > 0);
+
+  // v4 verdict tags: computed from the same simulations, so a tag can
+  // never praise a choice the forecast contradicts. In the cover
+  // staging the scree kick (4) breaks poise and must say so; the
+  // direct strike (1) eats the gust into the crevasse and must warn.
+  const cv = newRun("MOUNTAIN-1");
+  applyShotMode(cv, "cover");
+  const cvFoe = cv.pass.enemies.find((e) => e.id === cv.encounter.enemyId);
+  const verdicts = choiceVerdicts(cv, cvFoe);
+  const sims = [1, 2, 3, 4].map((n) => simulateChoice(cv, cvFoe, n));
+  check("verdict tags match simulations (cover)",
+    verdicts.length === 4 &&
+    verdicts.every((v, i) => !sims[i].broke || /BREAKS POISE/.test(v.tag)) &&
+    verdicts.every((v, i) => !sims[i].foeDead || /KILLS/.test(v.tag)) &&
+    /BREAKS POISE/.test(verdicts[3].tag) && verdicts[3].tone === "good" &&
+    verdicts[0].tone !== "good",
+    verdicts.map((v) => v.choice + ":" + v.tag).join(" | "));
+  const coverHtml = renderPanel(cv);
+  check("cover panel shows verdict + forecast chips + stakes",
+    coverHtml.includes("BREAKS POISE") && coverHtml.includes("chip") &&
+    coverHtml.includes("NEXT:") && coverHtml.includes("CREVASSE"));
 
   // Art + credit render in panel and outcome.
   const o = newRun("MOUNTAIN-1");
